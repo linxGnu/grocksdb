@@ -11,6 +11,8 @@ extern void gorocksdb_destruct_handler(void* state);
 
 extern rocksdb_compactionfilter_t* gorocksdb_compactionfilter_create(uintptr_t idx);
 
+extern char* gorocksdb_compactionfilter_value_buf(size_t len);
+
 /* Comparator */
 
 extern rocksdb_comparator_t* gorocksdb_comparator_create(uintptr_t idx);

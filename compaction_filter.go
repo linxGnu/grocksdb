@@ -1,6 +1,7 @@
 package grocksdb
 
 // #include "rocksdb/c.h"
+// #include "grocksdb.h"
 import "C"
 import "unsafe"
 
@@ -83,11 +84,25 @@ func gorocksdb_compactionfilter_filter(idx int, cLevel C.int, cKey *C.char, cKey
 	if remove {
 		return C.int(1)
 	} else if newVal != nil {
-		*cNewVal = refGoBytes(newVal)
+		*cNewVal = cFilterValue(newVal)
 		*cNewValLen = C.size_t(len(newVal))
 		*cValChanged = C.uchar(1)
 	}
 	return C.int(0)
+}
+
+// cFilterValue copies val into C memory: RocksDB reads it only after the filter
+// returns, by which time the GC may have reclaimed a Go buffer.
+func cFilterValue(val []byte) *C.char {
+	if len(val) == 0 {
+		return nil
+	}
+	c := C.gorocksdb_compactionfilter_value_buf(C.size_t(len(val)))
+	if c == nil {
+		panic("grocksdb: failed to allocate compaction filter value")
+	}
+	copy(unsafe.Slice((*byte)(unsafe.Pointer(c)), len(val)), val)
+	return c
 }
 
 //export gorocksdb_compactionfilter_name
