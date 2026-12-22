@@ -61,7 +61,7 @@ func TestCompactionFilterNewValues(t *testing.T) {
 
 	const numKeys = 200
 	newVal := func(i int) []byte {
-		// Vary the length so the per-thread value buffer both grows and is reused.
+		// Vary the length so each call frees a previous value of a different size.
 		return bytes.Repeat([]byte(fmt.Sprintf("v%d-", i)), 1+i%37)
 	}
 

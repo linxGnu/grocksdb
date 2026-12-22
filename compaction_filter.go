@@ -97,7 +97,7 @@ func cFilterValue(val []byte) *C.char {
 	if len(val) == 0 {
 		return nil
 	}
-	c := C.gorocksdb_compactionfilter_value_buf(C.size_t(len(val)))
+	c := C.gorocksdb_compactionfilter_alloc_value(C.size_t(len(val)))
 	if c == nil {
 		panic("grocksdb: failed to allocate compaction filter value")
 	}
