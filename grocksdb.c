@@ -1,3 +1,4 @@
+#include <pthread.h>
 #include "grocksdb.h"
 #include "_cgo_export.h"
 
@@ -34,6 +35,24 @@ rocksdb_compactionfilter_t* gorocksdb_compactionfilter_create(uintptr_t idx) {
         gorocksdb_destruct_handler,
         (unsigned char (*)(void*, int, const char*, size_t, const char*, size_t, char**, size_t*, unsigned char*))(gorocksdb_compactionfilter_filter),
         (const char *(*)(void*))(gorocksdb_compactionfilter_name));
+}
+
+// Per-thread copy of the last compaction filter value handed to RocksDB, which
+// reads it only after the filter returns and never frees it.
+static pthread_key_t gorocksdb_compactionfilter_value_key;
+static pthread_once_t gorocksdb_compactionfilter_value_once = PTHREAD_ONCE_INIT;
+
+static void gorocksdb_compactionfilter_value_init(void) {
+    pthread_key_create(&gorocksdb_compactionfilter_value_key, free);
+}
+
+// The previous value is safe to free: RocksDB copied it before calling the filter again.
+char* gorocksdb_compactionfilter_alloc_value(size_t len) {
+    pthread_once(&gorocksdb_compactionfilter_value_once, gorocksdb_compactionfilter_value_init);
+    free(pthread_getspecific(gorocksdb_compactionfilter_value_key));
+    char* data = malloc(len);
+    pthread_setspecific(gorocksdb_compactionfilter_value_key, data);
+    return data;
 }
 
 /* Merge Operator */
