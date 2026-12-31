@@ -6,6 +6,45 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestPrefixExtractorOwnership(t *testing.T) {
+	t.Run("destroy without opening", func(t *testing.T) {
+		opts := NewDefaultOptions()
+		opts.SetPrefixExtractor(NewFixedPrefixTransform(3))
+		opts.Destroy()
+	})
+
+	t.Run("replace", func(t *testing.T) {
+		opts := NewDefaultOptions()
+		defer opts.Destroy()
+		opts.SetPrefixExtractor(&testSliceTransform{})
+		opts.SetPrefixExtractor(NewNoopPrefixTransform())
+		opts.SetPrefixExtractor(NewFixedPrefixTransform(3))
+	})
+
+	t.Run("failed open", func(t *testing.T) {
+		opts := NewDefaultOptions()
+		defer opts.Destroy()
+		opts.SetCreateIfMissing(false)
+		opts.SetPrefixExtractor(NewFixedPrefixTransform(3))
+		db, err := OpenDb(opts, t.TempDir())
+		if db != nil {
+			db.Close()
+		}
+		require.Error(t, err)
+	})
+
+	t.Run("replace while open", func(t *testing.T) {
+		opts := NewDefaultOptions()
+		defer opts.Destroy()
+		opts.SetCreateIfMissing(true)
+		opts.SetPrefixExtractor(NewFixedPrefixTransform(3))
+		db, err := OpenDb(opts, t.TempDir())
+		require.NoError(t, err)
+		defer db.Close()
+		opts.SetPrefixExtractor(NewNoopPrefixTransform())
+	})
+}
+
 func TestSliceTransform(t *testing.T) {
 	t.Parallel()
 
