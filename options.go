@@ -108,8 +108,6 @@ type Options struct {
 
 	// We keep these so we can free their memory in Destroy.
 	ccmp *C.rocksdb_comparator_t
-	cmo  *C.rocksdb_mergeoperator_t
-	cst  *C.rocksdb_slicetransform_t
 	ccf  *C.rocksdb_compactionfilter_t
 }
 
@@ -197,21 +195,22 @@ func (opts *Options) SetNativeComparator(cmp unsafe.Pointer) {
 	C.rocksdb_options_set_comparator(opts.c, opts.ccmp)
 }
 
-// SetMergeOperator sets the merge operator which will be called
-// if a merge operations are used.
+// SetMergeOperator sets the operator used for merge operations.
+// RocksDB takes ownership of native operators. Do not destroy or reuse
+// a native operator after passing it to this method.
 //
 // Default: nil
 func (opts *Options) SetMergeOperator(value MergeOperator) {
-	C.rocksdb_mergeoperator_destroy(opts.cmo)
+	var cmo *C.rocksdb_mergeoperator_t
 
 	if nmo, ok := value.(*nativeMergeOperator); ok {
-		opts.cmo = nmo.c
+		cmo = nmo.c
 	} else {
 		idx := registerMergeOperator(value)
-		opts.cmo = C.gorocksdb_mergeoperator_create(C.uintptr_t(idx))
+		cmo = C.gorocksdb_mergeoperator_create(C.uintptr_t(idx))
 	}
 
-	C.rocksdb_options_set_merge_operator(opts.c, opts.cmo)
+	C.rocksdb_options_set_merge_operator(opts.c, cmo)
 }
 
 // This is a factory that provides compaction filter objects which allow
@@ -803,7 +802,7 @@ func (opts *Options) SetMinLevelToCompress(value int) {
 	C.rocksdb_options_set_min_level_to_compress(opts.c, C.int(value))
 }
 
-// SetPrefixExtractor sets the prefic extractor.
+// SetPrefixExtractor sets the prefix extractor.
 //
 // If set, use the specified function to determine the
 // prefixes for keys. These prefixes will be placed in the filter.
@@ -811,18 +810,19 @@ func (opts *Options) SetMinLevelToCompress(value int) {
 // cost for scans when a prefix is passed via ReadOptions to
 // db.NewIterator().
 //
-// Note: move semantic. Don't use slice transform after calling this function.
+// RocksDB takes ownership of native transforms. Do not destroy or reuse
+// a native transform after passing it to this method.
 func (opts *Options) SetPrefixExtractor(value SliceTransform) {
-	C.rocksdb_slicetransform_destroy(opts.cst)
+	var cst *C.rocksdb_slicetransform_t
 
 	if nst, ok := value.(*nativeSliceTransform); ok {
-		opts.cst = nst.c
+		cst = nst.c
 	} else {
 		idx := registerSliceTransform(value)
-		opts.cst = C.gorocksdb_slicetransform_create(C.uintptr_t(idx))
+		cst = C.gorocksdb_slicetransform_create(C.uintptr_t(idx))
 	}
 
-	C.rocksdb_options_set_prefix_extractor(opts.c, opts.cst)
+	C.rocksdb_options_set_prefix_extractor(opts.c, cst)
 }
 
 // SetNumLevels sets the number of levels for this database.
@@ -2825,14 +2825,8 @@ func (opts *Options) Destroy() {
 	C.rocksdb_comparator_destroy(opts.ccmp)
 	opts.ccmp = nil
 
-	C.rocksdb_slicetransform_destroy(opts.cst)
-	opts.cst = nil
-
 	C.rocksdb_compactionfilter_destroy(opts.ccf)
 	opts.ccf = nil
-
-	C.rocksdb_mergeoperator_destroy(opts.cmo)
-	opts.cmo = nil
 
 	if opts.env != nil {
 		C.rocksdb_env_destroy(opts.env)
