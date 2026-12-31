@@ -108,7 +108,6 @@ type Options struct {
 
 	// We keep these so we can free their memory in Destroy.
 	ccmp *C.rocksdb_comparator_t
-	cmo  *C.rocksdb_mergeoperator_t
 	ccf  *C.rocksdb_compactionfilter_t
 }
 
@@ -196,21 +195,22 @@ func (opts *Options) SetNativeComparator(cmp unsafe.Pointer) {
 	C.rocksdb_options_set_comparator(opts.c, opts.ccmp)
 }
 
-// SetMergeOperator sets the merge operator which will be called
-// if a merge operations are used.
+// SetMergeOperator sets the operator used for merge operations.
+// RocksDB takes ownership of native operators. Do not destroy or reuse
+// a native operator after passing it to this method.
 //
 // Default: nil
 func (opts *Options) SetMergeOperator(value MergeOperator) {
-	C.rocksdb_mergeoperator_destroy(opts.cmo)
+	var cmo *C.rocksdb_mergeoperator_t
 
 	if nmo, ok := value.(*nativeMergeOperator); ok {
-		opts.cmo = nmo.c
+		cmo = nmo.c
 	} else {
 		idx := registerMergeOperator(value)
-		opts.cmo = C.gorocksdb_mergeoperator_create(C.uintptr_t(idx))
+		cmo = C.gorocksdb_mergeoperator_create(C.uintptr_t(idx))
 	}
 
-	C.rocksdb_options_set_merge_operator(opts.c, opts.cmo)
+	C.rocksdb_options_set_merge_operator(opts.c, cmo)
 }
 
 // This is a factory that provides compaction filter objects which allow
@@ -2827,9 +2827,6 @@ func (opts *Options) Destroy() {
 
 	C.rocksdb_compactionfilter_destroy(opts.ccf)
 	opts.ccf = nil
-
-	C.rocksdb_mergeoperator_destroy(opts.cmo)
-	opts.cmo = nil
 
 	if opts.env != nil {
 		C.rocksdb_env_destroy(opts.env)

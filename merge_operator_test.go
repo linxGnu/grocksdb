@@ -6,6 +6,61 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestMergeOperatorOwnership(t *testing.T) {
+	t.Run("destroy without opening", func(t *testing.T) {
+		opts := NewDefaultOptions()
+		opts.SetMergeOperator(&mockMergeOperator{})
+		opts.Destroy()
+	})
+
+	t.Run("replace", func(t *testing.T) {
+		opts := NewDefaultOptions()
+		defer opts.Destroy()
+		opts.SetMergeOperator(&mockMergeOperator{})
+		opts.SetMergeOperator(&mockMergeOperator{})
+	})
+
+	t.Run("replace with built-in", func(t *testing.T) {
+		opts := NewDefaultOptions()
+		defer opts.Destroy()
+		opts.SetMergeOperator(&mockMergeOperator{})
+		opts.SetUint64AddMergeOperator()
+	})
+
+	t.Run("failed open", func(t *testing.T) {
+		opts := NewDefaultOptions()
+		defer opts.Destroy()
+		opts.SetCreateIfMissing(false)
+		opts.SetMergeOperator(&mockMergeOperator{})
+		db, err := OpenDb(opts, t.TempDir())
+		if db != nil {
+			db.Close()
+		}
+		require.Error(t, err)
+	})
+
+	t.Run("replace while open", func(t *testing.T) {
+		opts := NewDefaultOptions()
+		defer opts.Destroy()
+		opts.SetCreateIfMissing(true)
+		opts.SetMergeOperator(&mockMergeOperator{})
+		db, err := OpenDb(opts, t.TempDir())
+		require.NoError(t, err)
+		defer db.Close()
+		opts.SetUint64AddMergeOperator()
+	})
+
+	t.Run("close before destroying options", func(t *testing.T) {
+		opts := NewDefaultOptions()
+		defer opts.Destroy()
+		opts.SetCreateIfMissing(true)
+		opts.SetMergeOperator(&mockMergeOperator{})
+		db, err := OpenDb(opts, t.TempDir())
+		require.NoError(t, err)
+		db.Close()
+	})
+}
+
 func TestMergeOperator(t *testing.T) {
 	t.Parallel()
 
